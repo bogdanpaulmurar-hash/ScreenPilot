@@ -162,6 +162,18 @@ class FfmpegParsingTests(unittest.TestCase):
         self.assertIn("[0:v]scale=out_color_matrix=bt709", " ".join(silent))  # colour conversion also without audio
         self.assertEqual((even(641), even(640), even(1)), (640, 640, 2))
 
+    def test_input_queue_option_only_for_ffmpeg_that_accepts_it(self):
+        from screenpilot.recording.ffmpeg import has_input_queue
+
+        for version in ("4.4.2-0ubuntu0.22.04.1", "6.1.1-3ubuntu5", "n6.0"):
+            self.assertTrue(has_input_queue(version), version)
+        for version in ("7.1", "9.0.2-full_build-www.gyan.dev", "9.1", "10.0", "N-118000-gabcdef", "2026-12-01-git-1", "unknown"):
+            self.assertFalse(has_input_queue(version), version)
+        common = dict(width=640, height=360, fps=30, output=Path("o.mp4"), encoder="libx264", quality=23)
+        self.assertNotIn("-thread_queue_size", record_command(Path("ffmpeg"), **common))
+        args = record_command(Path("ffmpeg"), input_queue=True, **common)
+        self.assertLess(args.index("-thread_queue_size"), args.index("-i"))
+
     def test_encoder_failure_reason_and_patient_retry(self):
         info = FfmpegInfo(Path("ffmpeg"), "8.0", set())  # encoder list could not be read
         attempts = []

@@ -163,6 +163,13 @@ def parse_version(text: str) -> str:
     return match.group(1) if match else "unknown"
 
 
+def has_input_queue(version: str) -> bool:
+    """``-thread_queue_size`` before an input: useful up to FFmpeg 6, ignored by 7.0-9.0 and an
+    error from 9.1 on (it became an output option), which stopped every recording."""
+    match = re.match(r"n?(\d+)\.\d", version)
+    return match is not None and int(match.group(1)) <= 6
+
+
 def parse_encoders(text: str) -> set[str]:
     """Names from ``ffmpeg -encoders``; video encoder lines start with ``V``."""
     names: set[str] = set()
@@ -336,6 +343,7 @@ def record_command(
     microphone: str = "",
     system_audio: str = "",
     audio_offset_ms: int = 0,
+    input_queue: bool = False,
 ) -> list[str]:
     """Audio inputs come first so they are open before the first video frame is read."""
     args = [str(ffmpeg), "-hide_banner", "-loglevel", "warning", "-y"]
@@ -344,8 +352,9 @@ def record_command(
         if audio_offset_ms:
             args += ["-itsoffset", f"{audio_offset_ms / 1000:.3f}"]
         args += ["-f", "dshow", "-audio_buffer_size", "50", "-i", f"audio={device}"]
+    if input_queue:  # see has_input_queue()
+        args += ["-thread_queue_size", "512"]  # frames are not blocked while audio devices start
     args += [
-        "-thread_queue_size", "512",  # frames are not blocked while audio devices start
         "-f", "rawvideo", "-pix_fmt", "bgra", "-s", f"{width}x{height}",
         "-framerate", str(fps), "-i", "-",
     ]
@@ -489,6 +498,7 @@ class FfmpegSink:
             self.info.path, width=self.width, height=self.height, fps=self.fps, output=segment,
             encoder=self.encoder, quality=self.quality, microphone=self.microphone,
             system_audio=self.system_audio, audio_offset_ms=self.audio_offset_ms,
+            input_queue=has_input_queue(self.info.version),
         )
         log.info("Starting ffmpeg segment %d: %s", index, " ".join(args))
         try:
