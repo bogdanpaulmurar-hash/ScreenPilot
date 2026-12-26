@@ -110,16 +110,18 @@ class EffectRenderer:
     # -- rendering ----------------------------------------------------------------
     def apply(
         self,
-        frame: bytes,
+        frame: bytes | bytearray,
         width: int,
         height: int,
         cursor: tuple[int, int] | None,
         now: float,
-    ) -> bytes:
-        """Return the frame with effects; ``cursor`` is relative to the frame."""
+    ) -> bytes | bytearray:
+        """Return the frame with effects; ``cursor`` is relative to the frame.
+
+        A ``bytearray`` is drawn into and returned (no copy of the frame); ``bytes`` stay untouched."""
         if not self.active:
             return frame
-        buf = bytearray(frame)
+        buf = frame if isinstance(frame, bytearray) else bytearray(frame)
         self._ink.apply(buf, width, height, self.ink)
         inside = cursor is not None and 0 <= cursor[0] < width and 0 <= cursor[1] < height
         if inside and self.options.highlight:
@@ -133,9 +135,9 @@ class EffectRenderer:
                 )
         target = self.options.zoom_factor if self.zoom_on else 1.0
         if target > 1.0 or self._zoom > 1.001:
-            image = Image.frombuffer("RGBA", (width, height), bytes(buf), "raw", "RGBA", 0, 1)
+            image = Image.frombuffer("RGBA", (width, height), buf, "raw", "RGBA", 0, 1)
             return self._apply_zoom(image, cursor if inside else None).tobytes()
-        return bytes(buf)
+        return buf
 
     @staticmethod
     def _highlight(draw: ImageDraw.ImageDraw, cx: int, cy: int) -> None:

@@ -2,6 +2,13 @@
 
 Per-release details: `docs/releases/<version>.md`.
 
+## 0.10.0 — 2026-12-26
+- Performance: captures reach the clipboard before the file is written, and the PNG is encoded once for both, on all processor cores (copy + save of a 5760×1080 desktop: 588 → 126 ms; 1920×1080: 86 → 37 ms on the test machine).
+- Performance: smoother selector (the darkened background is prepared once), Settings opens about 5× faster (pages are built when needed), recording effects draw into the frame instead of copying it twice (4.2 → 0.1 ms per 1080p frame).
+- Fixed: recording through FFmpeg 9.1 or newer failed at once ("Option thread_queue_size cannot be applied to input"). FFmpeg is used for MP4 with sound; found by the Windows CI.
+- Updating needs `Install.bat` after `git pull`: the app runs from its own private copy. The instructions in `TESTING.md` said otherwise and are corrected.
+- Tests: new `tests/test_png.py` (lossless round trips, checksums, one encoding for clipboard and file, clipboard first).
+
 ## 0.9.9 — 2026-11-05
 - Editor: step numbers can be changed. Double-click a step badge (or right-click → "Change number…") and type a number; the next steps continue from it, so the first step sets where the numbering starts. Right-click also offers "Automatic number" and "Renumber all: 1, 2, 3…". A duplicated step counts on instead of repeating a fixed number. Up to 999.
 - Tests (Linux, offscreen Qt): 394 passed, 9 skipped (Windows-only). New: hand-set numbers in `EditorDocument` (+ 3-digit render) and `test_step_numbers_can_be_changed` (double-click, start number, undo, duplicate, menu, renumber).

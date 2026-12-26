@@ -294,6 +294,7 @@ class MonitorOverlay(QWidget):
         b = monitor.bounds
         local = QRect(b.x - frozen_origin.x, b.y - frozen_origin.y, b.width, b.height)
         self._background = QPixmap.fromImage(frozen.copy(local))
+        self._dimmed: QPixmap | None = None  # the same picture already darkened (made on first paint)
         self._hovering = False  # mouse is on this monitor: magnifier, hint, snapping
         self._accent = selector_accent(self.style.color)
         self._dim = QColor(0, 0, 0, round(255 * max(0, min(80, self.style.dim)) / 100))
@@ -542,33 +543,40 @@ class MonitorOverlay(QWidget):
             self.confirmed.emit(rects[0], action)
 
     # -- painting -------------------------------------------------------------
+    def _dimmed_background(self) -> QPixmap:
+        """Darkened once; blending the whole monitor again on every mouse move made the selector lag."""
+        if self._dimmed is None:
+            self._dimmed = QPixmap(self._background)
+            painter = QPainter(self._dimmed)
+            painter.fillRect(self._dimmed.rect(), self._dim)
+            painter.end()
+        return self._dimmed
+
+    def _paint_bright(self, p: QPainter, rect: Rect) -> None:
+        """The undimmed picture inside ``rect`` (physical pixels)."""
+        visible = rect.intersect(self.monitor.bounds)
+        if visible.is_empty:
+            return
+        b = self.monitor.bounds
+        source = QRectF(visible.x - b.x, visible.y - b.y, visible.width, visible.height)
+        p.drawPixmap(self.to_logical(visible), self._background, source)
+
     def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.drawPixmap(self.rect(), self._background)
+        p.drawPixmap(self.rect(), self._dimmed_background())
         snap = self.model.snapshot()
         focus = snap.selection or (snap.hover if self._hovering else None)
 
-        full = QRectF(self.rect())
         collected = self._local_regions()
+        for _n, r in collected:
+            self._paint_bright(p, r)
+        if focus is not None:
+            self._paint_bright(p, focus)
         if collected:
-            dim = QPainterPath()
-            dim.addRect(full)
-            cut = QPainterPath()
-            for _n, r in collected:
-                cut.addRect(self.to_logical(r))
-            if focus is not None:
-                cut.addRect(self.to_logical(focus))
-            p.fillPath(dim.subtracted(cut.simplified()), self._dim)
             self._paint_collected(p, collected)
         if focus is not None:
             hole = self.to_logical(focus)
-            if not collected:
-                dim = QPainterPath()
-                dim.addRect(full)
-                cut = QPainterPath()
-                cut.addRect(hole)
-                p.fillPath(dim.subtracted(cut), self._dim)
             # Two-tone outline: readable on light and dark content alike.
             p.setBrush(Qt.BrushStyle.NoBrush)
             width = max(1, self.style.thickness)
@@ -579,8 +587,6 @@ class MonitorOverlay(QWidget):
             self._paint_size_pill(p, focus, hole, is_window=snap.selection is None)
             if snap.selection is not None and snap.state is not State.DRAGGING:
                 self._paint_handles(p)
-        elif not collected:
-            p.fillRect(full, self._dim)
 
         if len(self.regions) and self._hovering:
             self._paint_multi_status(p)

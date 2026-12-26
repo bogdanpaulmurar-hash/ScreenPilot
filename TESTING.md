@@ -2,8 +2,16 @@
 
 Manual test steps per version (what you do → what should happen). Older versions: the checklist at the end of `docs/releases/<version>.md`.
 
+## 0.10.0 — Faster captures
+Update first: close ScreenPilot from the tray → `git pull` → run `Install.bat` (it installs the new version and starts it; the version is shown in the tray).
+
+1. **All screens** (Ctrl+Shift+4) → press Ctrl+V in Paint/Word right after the notification or preview → the picture is there; the file is in the captures folder and opens normally.
+2. **Region** (Ctrl+Shift+1) → move and drag quickly over a large area → the outline and magnifier follow the mouse; the area inside is bright, the rest dark, on every monitor.
+3. Tray → **Settings** → the window opens at once; click through all pages → every page shows its content.
+4. Record a short **video** with cursor highlight and a few clicks → the yellow circle and the click ripples look as before. If you record with sound, check that the video has it.
+
 ## 0.9.9 — Editor: change step numbers
-Update first: close ScreenPilot from the tray → `git pull` → start it again (no reinstall; dependencies unchanged). Covers 0.9.8 too.
+Update first: close ScreenPilot from the tray → `git pull` → run `Install.bat` (it installs the new version and starts it; the version is shown in the tray). Covers 0.9.8 too.
 
 1. Make a capture → editor opens → Steps tool (N) → click 3 places → badges 1, 2, 3.
 2. Double-click badge 2 → a box asks for the number, it shows 2 → type 7 → OK → badges 1, 7, 8.
@@ -15,7 +23,7 @@ Update first: close ScreenPilot from the tray → `git pull` → start it again 
 8. In a procedure: Edit image on a step → same behaviour.
 
 ## 0.9.8 — Procedure: one image + copy per step
-Update first: close ScreenPilot from the tray → `git pull` → start it again (no reinstall; dependencies unchanged).
+Update first: close ScreenPilot from the tray → `git pull` → run `Install.bat` (it installs the new version and starts it; the version is shown in the tray).
 
 1. Tray → Procedure → make 3 captures → Finish → the Procedure window opens with 3 steps.
 2. Give step 2 a title → Export → **One image (.png)** → save → Explorer opens; the PNG shows the 3 images one below the other, each with "Step N: title" above, in the list's order.

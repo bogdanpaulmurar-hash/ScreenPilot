@@ -66,6 +66,7 @@ capture reliability, hotkey ergonomics.
 | **M5.0.7 Windows encoder** ✅ (0.7.5) | MP4 through Windows' built-in H.264 encoder (Media Foundation), engine choice in Settings, no FFmpeg needed for video without sound; live drawing tools selectable while recording | recording works on PCs where security software blocks FFmpeg |
 | **M5.0.8 Scrolling OK** ✅ (0.9.2) | OK button on the scrolling-capture pill (automatic and manual), never takes focus, hidden from capture; Esc still works | scrolling capture can be finished when Esc is taken by the app being captured |
 | **M5.0.9 Multi-area clipboard switch** ✅ (0.9.3) | one by one / one image switch on the selector bar (and key M) while several areas are selected, remembered | the clipboard choice is made right before Enter |
+| **M5.0.10 Faster captures** ✅ (0.10.0) | parallel PNG encoder shared by clipboard and file, clipboard before disk, lighter selector, Settings pages on demand, in-place recording effects | paste right after a capture, also with three monitors |
 | **M5.1 Recording+** | native WASAPI loopback (no "Stereo Mix"), Windows.Graphics.Capture source for 4K60, webcam overlay, trim editor, keystroke captions (opt-in), cut out a middle part, zoom/pan keyframes, speed changes | Loom-style tutorial in one take |
 | **M6 Intelligence** | UI element detection, anchored annotations, AI extension layer, Autopilot integration | anchor callouts to detected buttons |
 

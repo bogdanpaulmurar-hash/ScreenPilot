@@ -46,6 +46,17 @@ class ActionRegistry:
         return list(self._actions)
 
 
+def clipboard_first(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Copy the image before writing the file, so it can be pasted without waiting for a slow disk
+    (OneDrive, network folder, antivirus). Only a ``save`` directly before the copy is passed:
+    every other order the user chose stays as it is."""
+    ordered = list(steps)
+    for i in range(1, len(ordered)):
+        if ordered[i]["id"] == "copy_image" and ordered[i - 1]["id"] == "save":
+            ordered[i - 1], ordered[i] = ordered[i], ordered[i - 1]
+    return ordered
+
+
 class Workflow:
     def __init__(self, steps: list[dict[str, Any]], *, stop_on_error: bool = False) -> None:
         for step in steps:
@@ -59,13 +70,18 @@ class Workflow:
             return self._run(ctx, registry)
 
     def _run(self, ctx: WorkflowContext, registry: ActionRegistry) -> list[StepResult]:
-        results: list[StepResult] = []
-        for step in self.steps:
+        finished: list[tuple[int, StepResult]] = []
+        position = {id(step): n for n, step in enumerate(self.steps)}
+
+        def done(step: dict[str, Any], result: StepResult) -> None:
+            finished.append((position[id(step)], result))
+
+        for step in clipboard_first(self.steps) if not self.stop_on_error else self.steps:
             action_id = step["id"]
             params = {k: v for k, v in step.items() if k != "id"}
             action = registry.get(action_id)
             if action is None:
-                results.append(StepResult(action_id, StepStatus.FAILED, "unknown action"))
+                done(step, StepResult(action_id, StepStatus.FAILED, "unknown action"))
                 log.error("Unknown workflow action %s", action_id)
                 if self.stop_on_error:
                     break
@@ -73,13 +89,14 @@ class Workflow:
             try:
                 with diagnostics.timed(f"action.{action_id}"):
                     action.run(ctx, params)
-                results.append(StepResult(action_id, StepStatus.OK))
+                done(step, StepResult(action_id, StepStatus.OK))
             except ActionSkipped as skip:
-                results.append(StepResult(action_id, StepStatus.SKIPPED, str(skip)))
+                done(step, StepResult(action_id, StepStatus.SKIPPED, str(skip)))
             except Exception as exc:  # noqa: BLE001 - one failing step must not lose the capture
                 log.exception("Workflow action %s failed", action_id)
-                results.append(StepResult(action_id, StepStatus.FAILED, str(exc)))
+                done(step, StepResult(action_id, StepStatus.FAILED, str(exc)))
                 if self.stop_on_error:
                     break
+        results = [r for _n, r in sorted(finished, key=lambda item: item[0])]  # reported in the configured order
         ctx.bus.publish(EVENT_WORKFLOW_FINISHED, results=results, path=ctx.saved_path, result=ctx.result)
         return results

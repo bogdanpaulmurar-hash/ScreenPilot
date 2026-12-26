@@ -18,8 +18,10 @@ class FrameSource(Protocol):
 
     def open(self, rect: Rect) -> None: ...
 
-    def grab(self) -> bytes:
-        """Top-down BGRA pixels of ``rect`` (len = w * h * 4)."""
+    def grab(self) -> bytes | bytearray:
+        """Top-down BGRA pixels of ``rect`` (len = w * h * 4).
+
+        A ``bytearray`` must be new for every call: the effects draw into it."""
         ...
 
     def cursor(self) -> tuple[int, int] | None:
