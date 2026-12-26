@@ -190,7 +190,8 @@ class _Writer:
             _call(buf, 3, (ctypes.POINTER(ctypes.c_void_p), ctypes.c_void_p, ctypes.c_void_p), ctypes.byref(data), None, None,
                   what="Lock")
             try:
-                ctypes.memmove(data, frame, self.frame_bytes)
+                source = (ctypes.c_char * self.frame_bytes).from_buffer(frame) if isinstance(frame, bytearray) else frame
+                ctypes.memmove(data, source, self.frame_bytes)
             finally:
                 _call(buf, 4, (), what="Unlock")
             _call(buf, 6, (ctypes.c_ulong,), self.frame_bytes, what="SetCurrentLength")

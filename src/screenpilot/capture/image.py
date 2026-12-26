@@ -62,6 +62,21 @@ class CapturedImage:
         # GDI leaves the alpha byte undefined, so read it as padding ("BGRX").
         return Image.frombuffer("RGB", (self.width, self.height), self.bgra, "raw", "BGRX", self.stride, 1)
 
+    def png_bytes(self) -> bytes:
+        """The image as a PNG file, encoded once: the clipboard and the saved file share it."""
+        cached = self.__dict__.get("_png")
+        if cached is None:
+            from PIL import Image, ImageChops
+
+            from screenpilot.capture.png import encode_png
+
+            image = self.to_pil()
+            above = Image.new("RGB", image.size)
+            above.paste(image, (0, 1))
+            cached = encode_png(image.size, image.tobytes(), ImageChops.subtract_modulo(image, above).tobytes())
+            object.__setattr__(self, "_png", cached)  # a cache, not state: the pixels never change
+        return cached
+
     @classmethod
     def from_pil(cls, image: "Image") -> "CapturedImage":
         rgba = image.convert("RGBA")
@@ -70,13 +85,12 @@ class CapturedImage:
     def save(self, path: Path, *, image_format: str = "png", jpeg_quality: int = 90) -> Path:
         image_format = image_format.lower()
         path.parent.mkdir(parents=True, exist_ok=True)
-        image = self.to_pil()
         if image_format in ("jpg", "jpeg"):
-            image.save(path, "JPEG", quality=jpeg_quality, optimize=True)
+            self.to_pil().save(path, "JPEG", quality=jpeg_quality, optimize=True)
         elif image_format == "bmp":
-            image.save(path, "BMP")
+            self.to_pil().save(path, "BMP")
         else:
-            image.save(path, "PNG", optimize=False)  # optimize=True is slow on large captures
+            path.write_bytes(self.png_bytes())
         return path
 
 

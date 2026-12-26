@@ -10,8 +10,9 @@ import json
 import logging
 import sys
 from pathlib import Path
+from typing import Callable
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -48,6 +49,7 @@ from screenpilot.workflow import render_filename
 
 log = logging.getLogger(__name__)
 
+IDLE_BUILD_MS = 60  # pause between the settings pages prepared in the background
 IMAGE_FORMATS = ("png", "jpg", "bmp")
 FFMPEG_INSTALL_COMMAND = "winget install --id Gyan.FFmpeg -e"
 UI_WORKFLOW_ACTIONS = ("save", "save_as", "copy_image", "copy_path", "open_folder", "open_editor")
@@ -90,6 +92,7 @@ class SettingsDialog(QDialog):
         self.stack = QStackedWidget()
         self.page_titles: list[QLabel] = []
         self.page_index: dict[str, int] = {}
+        self._unbuilt: dict[int, tuple[str, Callable[[], QWidget]]] = {}
         for icon_name, key, builder in (
             ("general", "settings.nav.general", self._build_general),
             ("region", "settings.nav.capture", self._build_capture),
@@ -104,13 +107,16 @@ class SettingsDialog(QDialog):
             item.setData(Qt.ItemDataRole.UserRole, icon_name)
             self.nav.addItem(item)
             self.rt.bind(item.setText, key)
-            wrapped = self._page(key, builder())
             self.page_index[key.rsplit(".", 1)[-1]] = self.stack.count()
-            self.stack.addWidget(wrapped)
-            if key == "settings.nav.diagnostics":
-                self._diag_page = wrapped
+            # An empty page now; its content is built when it is opened or, for the rest,
+            # one page at a time while the window is idle (the window itself opens at once).
+            self.stack.addWidget(self._placeholder())
+            self._unbuilt[self.stack.count() - 1] = (key, builder)
+        self._idle_build = QTimer(self)
+        self._idle_build.setInterval(IDLE_BUILD_MS)
+        self._idle_build.timeout.connect(self._build_next)
         on_theme_changed(self, self._retheme_nav)
-        self.nav.currentRowChanged.connect(self.stack.setCurrentIndex)
+        self.nav.currentRowChanged.connect(self._open_page)
         self.nav.setCurrentRow(0)
 
         side = QVBoxLayout()
@@ -141,6 +147,45 @@ class SettingsDialog(QDialog):
         layout.setSpacing(0)
         layout.addLayout(side)
         layout.addLayout(right, 1)
+
+    @staticmethod
+    def _placeholder() -> QWidget:
+        page = QWidget()
+        page.setProperty("page", True)
+        return page
+
+    def _open_page(self, index: int) -> None:
+        self._build_page(index)
+        self.stack.setCurrentIndex(index)
+
+    def _build_page(self, index: int) -> None:
+        pending = self._unbuilt.pop(index, None)
+        if pending is None:
+            return
+        key, builder = pending
+        page = self._page(key, builder())
+        if key == "settings.nav.diagnostics":
+            self._diag_page = page
+        current = self.stack.currentIndex()
+        empty = self.stack.widget(index)
+        self.stack.insertWidget(index, page)
+        self.stack.removeWidget(empty)
+        empty.deleteLater()
+        self.stack.setCurrentIndex(current)
+
+    def build_all_pages(self) -> None:
+        for index in list(self._unbuilt):
+            self._build_page(index)
+
+    def showEvent(self, event) -> None:  # noqa: N802
+        super().showEvent(event)
+        self._idle_build.start()
+
+    def _build_next(self) -> None:
+        if self._unbuilt:
+            self._build_page(next(iter(self._unbuilt)))
+        if not self._unbuilt:
+            self._idle_build.stop()
 
     def show_page(self, name: str) -> None:
         """Select a page by its short name: general, capture, modes, after_capture, recording, hotkeys, backup, diagnostics."""

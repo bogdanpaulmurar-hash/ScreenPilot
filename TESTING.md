@@ -2,6 +2,14 @@
 
 Manual test steps per version (what you do → what should happen). Older versions: the checklist at the end of `docs/releases/<version>.md`.
 
+## 0.10.0 — Faster captures
+Update first: close ScreenPilot from the tray → `git pull` → start it again (no reinstall; dependencies unchanged).
+
+1. **All screens** (Ctrl+Shift+4) → press Ctrl+V in Paint/Word right after the notification or preview → the picture is there; the file is in the captures folder and opens normally.
+2. **Region** (Ctrl+Shift+1) → move and drag quickly over a large area → the outline and magnifier follow the mouse; the area inside is bright, the rest dark, on every monitor.
+3. Tray → **Settings** → the window opens at once; click through all pages → every page shows its content.
+4. Record a short **video** with cursor highlight and a few clicks → the yellow circle and the click ripples look as before.
+
 ## 0.9.9 — Editor: change step numbers
 Update first: close ScreenPilot from the tray → `git pull` → start it again (no reinstall; dependencies unchanged). Covers 0.9.8 too.
 

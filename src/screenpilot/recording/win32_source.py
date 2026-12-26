@@ -64,7 +64,7 @@ class Win32FrameSource:
         self._size = rect.width * rect.height * 4
         log.info("Recording source opened for %s", rect)
 
-    def grab(self) -> bytes:
+    def grab(self) -> bytearray:
         if not self._mem_dc:
             raise CaptureError("Frame source is not open")
         r = self.rect
@@ -73,7 +73,8 @@ class Win32FrameSource:
         if self.show_cursor:
             w.Win32CaptureBackend._draw_cursor(self._mem_dc, r)
         w.gdi32.GdiFlush()
-        return ctypes.string_at(self._bits.value, self._size)
+        # A writable copy: the effects draw straight into it instead of copying the frame twice more.
+        return bytearray((ctypes.c_char * self._size).from_address(self._bits.value))
 
     def cursor(self) -> tuple[int, int] | None:
         info = w.CURSORINFO()
