@@ -49,7 +49,7 @@ from screenpilot.editor.document import COLORS, hit_shape, step_diameter, text_b
 from screenpilot.i18n import Translator
 from screenpilot.ui import icons
 from screenpilot.ui.qt_helpers import Retranslator, app_icon, fit_target
-from screenpilot.ui.widgets import IconButton, label, on_theme_changed, theme
+from screenpilot.ui.widgets import IconButton, Panel, label, on_theme_changed, theme
 from screenpilot.videoedit.media import AnnotationPainter, blur_region
 from screenpilot.videoedit.model import TimedAnnotation, VideoProject, assign_lanes, format_time
 
@@ -661,7 +661,7 @@ class VideoEditorWindow(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 10, 12, 10)
         layout.setSpacing(8)
-        layout.addLayout(top)
+        layout.addWidget(Panel(top))
         layout.addWidget(self.canvas, 1)
         layout.addLayout(transport)
         layout.addWidget(self.timeline)

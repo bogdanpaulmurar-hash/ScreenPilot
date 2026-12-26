@@ -1763,6 +1763,86 @@ class HubEditorTests(UiTestCase):
         window.close()
 
 
+class ModernLookTests(UiTestCase):
+    def test_style_sheet_images_exist(self):
+        import re
+
+        from screenpilot.ui.theme import DARK, LIGHT, stylesheet
+
+        for theme in (LIGHT, DARK):
+            files = re.findall(r'url\("([^"]+)"\)', stylesheet(theme))
+            self.assertGreaterEqual(len(files), 4)
+            for name in files:
+                self.assertTrue(Path(name).is_file(), name)
+                self.assertFalse(QPixmap(name).isNull(), name)
+
+    def test_recent_captures_are_cards_as_wide_as_tiles(self):
+        self.controller.trigger("capture.window")
+        self.assertTrue(wait_until(lambda: self.app.history.entries()))
+        hub = self.controller.show_hub()
+        QTest.qWaitForWindowExposed(hub)
+        card = hub.recent_row.itemAt(0).widget()
+        self.assertRegex(card.text(), r"^\d\d:\d\d · ")
+        self.assertAlmostEqual(card.width(), hub.tiles["capture.region"].width(), delta=12)
+        self.assertFalse(hub.recent_empty.isVisible())
+        hub.close()
+
+    def test_thumbnail_follows_a_changed_file(self):
+        from PySide6.QtCore import QSize
+
+        from screenpilot.ui.qt_helpers import rounded_thumbnail
+
+        path = Path(self._tmp.name) / "step.png"
+
+        def centre(color: str, stamp: int) -> str:
+            pix = QPixmap(100, 60)
+            pix.fill(QColor(color))
+            pix.save(str(path))
+            os.utime(path, (stamp, stamp))
+            card = rounded_thumbnail(str(path), QSize(100, 60), 1.0, "#ffffff", "#cccccc")
+            return card.toImage().pixelColor(50, 30).name()
+
+        self.assertEqual(centre("#ff0000", 1000), "#ff0000")
+        self.assertEqual(centre("#0000ff", 2000), "#0000ff")  # same name, new content
+
+    def test_editor_fits_a_small_screen_in_both_languages(self):
+        self.controller.trigger("capture.window")
+        self.assertTrue(wait_until(lambda: self.captured))
+        for language in ("en", "ro"):
+            with self.subTest(language=language):
+                self.app.settings.set("general.language", language)
+                editor = self.controller.open_editor(self.captured[0][0])
+                QTest.qWaitForWindowExposed(editor)
+                editor.resize(600, 600)  # stops at the minimum
+                QApplication.processEvents()
+                self.assertLess(editor.width(), 1280)
+                self.assertEqual(editor.fill_chip.toolButtonStyle(), Qt.ToolButtonStyle.ToolButtonIconOnly)
+                shot(editor, f"80_editor_narrow_{language}")
+                editor.resize(1900, 700)
+                QApplication.processEvents()
+                self.assertEqual(editor.fill_chip.toolButtonStyle(), Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+                editor.close()
+
+    def test_copy_and_close_shows_its_ampersand(self):
+        self.controller.trigger("capture.window")
+        self.assertTrue(wait_until(lambda: self.captured))
+        editor = self.controller.open_editor(self.captured[0][0])
+        self.assertEqual(editor.buttons["copy_close"].text(), "Copy && close")
+        editor.close()
+
+    def test_every_settings_page_is_built_on_demand(self):
+        dialog = self.controller.show_settings()
+        self.assertGreater(len(dialog._unbuilt), 0)
+        dialog.show_page("diagnostics")
+        self.assertTrue(dialog.timing_table is not None)
+        self.assertEqual(dialog.stack.currentIndex(), dialog.page_index["diagnostics"])
+        self.assertTrue(wait_until(lambda: not dialog._unbuilt))
+        self.assertEqual(dialog.stack.currentIndex(), dialog.page_index["diagnostics"])
+        self.assertEqual(dialog.stack.count(), len(dialog.page_index))
+        dialog.close()
+
+
+
 if __name__ == "__main__":
     unittest.main()
 

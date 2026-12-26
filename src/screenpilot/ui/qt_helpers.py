@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import os
+from functools import lru_cache
 from typing import Callable
 
 from PySide6.QtCore import QObject, QPointF, QRectF, Qt, Signal
@@ -93,6 +95,12 @@ class Retranslator:
 
 def app_icon(size: int = 256, badge: QColor | None = None) -> QIcon:
     """The ScreenPilot icon (tray, taskbar, windows) from :mod:`screenpilot.branding`."""
+    return _app_icon(size, badge.name() if badge is not None else "")
+
+
+@lru_cache(maxsize=8)
+def _app_icon(size: int, badge_name: str) -> QIcon:
+    badge = QColor(badge_name) if badge_name else None
     from screenpilot.branding import ICO_SIZES, render_icon
 
     icon = QIcon()
@@ -145,6 +153,9 @@ def present(window) -> None:
     user interacted with; after a global hotkey and a background capture the
     new window would otherwise open behind the active app or without focus.
     """
+    if not window.property("title_bar_blended") and not window.windowFlags() & Qt.WindowType.FramelessWindowHint:
+        window.setProperty("title_bar_blended", True)
+        blend_title_bar(window)
     window.show()
     window.raise_()
     window.activateWindow()
@@ -156,6 +167,55 @@ def present(window) -> None:
         QTimer.singleShot(0, lambda: force_foreground(int(window.winId())) if window.isVisible() else None)
     except RuntimeError:  # the window was deleted meanwhile
         pass
+
+
+def blend_title_bar(window) -> None:
+    """Title bar in the colour of the page (Windows 11), following the theme."""
+    import sys
+
+    if sys.platform != "win32":
+        return
+    from screenpilot.platform.win32_window import set_title_bar_color
+    from screenpilot.ui.widgets import on_theme_changed
+
+    on_theme_changed(window, lambda t: set_title_bar_color(int(window.winId()), t.window))
+
+
+def rounded_thumbnail(path: str, size, dpr: float, background: str, border: str, radius: float = 8.0) -> QPixmap:
+    """The picture at ``path`` centred on a rounded card of ``size`` (cached: lists reopen and filter at once)."""
+    from PySide6.QtGui import QPainterPath, QPen, QPixmapCache
+
+    dpr = dpr if dpr and dpr > 0 else 1.0
+    try:
+        changed = os.stat(path).st_mtime_ns  # an edited step keeps its file name
+    except OSError:
+        changed = 0
+    key = f"thumb|{path}|{changed}|{size.width()}x{size.height()}|{dpr}|{background}|{border}|{radius}"
+    cached = QPixmapCache.find(key)
+    if cached is not None and not cached.isNull():
+        return cached
+    source = QPixmap(path)
+    card = QPixmap(max(1, round(size.width() * dpr)), max(1, round(size.height() * dpr)))
+    card.setDevicePixelRatio(dpr)
+    card.fill(Qt.GlobalColor.transparent)
+    area = QRectF(0.5, 0.5, size.width() - 1, size.height() - 1)
+    outline = QPainterPath()
+    outline.addRoundedRect(area, radius, radius)
+    p = QPainter(card)
+    p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
+    p.fillPath(outline, QColor(background))
+    if not source.isNull():
+        scale = min(1.0, area.width() / source.width(), area.height() / source.height())
+        w, h = source.width() * scale, source.height() * scale
+        p.setClipPath(outline)
+        p.drawPixmap(QRectF((size.width() - w) / 2, (size.height() - h) / 2, w, h), source, QRectF(source.rect()))
+        p.setClipping(False)
+    p.setPen(QPen(QColor(border), 1))
+    p.drawPath(outline)
+    p.end()
+    if not source.isNull():  # a missing file may appear later
+        QPixmapCache.insert(key, card)
+    return card
 
 
 def on_escape(window, handler) -> None:

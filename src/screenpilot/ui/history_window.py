@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
@@ -34,7 +34,7 @@ from screenpilot.core.events import Event
 from screenpilot.history import EVENT_HISTORY_CHANGED, HistoryEntry
 from screenpilot.ui import icons
 from screenpilot.ui.controller import AppController
-from screenpilot.ui.qt_helpers import Retranslator, app_icon
+from screenpilot.ui.qt_helpers import Retranslator, app_icon, rounded_thumbnail
 from screenpilot.ui.widgets import label, on_theme_changed, theme
 
 log = logging.getLogger(__name__)
@@ -81,11 +81,12 @@ class HistoryWindow(QWidget):
         top.addWidget(open_file)
 
         self.list = QListWidget()
+        self.list.setObjectName("Gallery")
         self.list.setViewMode(QListView.ViewMode.IconMode)
         self.list.setIconSize(THUMB)
         self.list.setResizeMode(QListView.ResizeMode.Adjust)
         self.list.setMovement(QListView.Movement.Static)
-        self.list.setSpacing(8)
+        self.list.setSpacing(4)
         self.list.setWordWrap(True)
         self.list.setUniformItemSizes(True)
         self.list.itemDoubleClicked.connect(lambda item: self._edit())
@@ -119,7 +120,7 @@ class HistoryWindow(QWidget):
         buttons.addWidget(clear)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setContentsMargins(20, 16, 20, 16)
         layout.setSpacing(10)
         layout.addLayout(top)
         layout.addWidget(self.list, 1)
@@ -140,12 +141,33 @@ class HistoryWindow(QWidget):
             name = button.property("icon_name")
             if name:
                 color = t.on_accent if button.property("accent") else t.text
-                button.setIcon(icons.icon(name, color, 16))
+                button.setIcon(icons.icon(name, color, 16, t.text_muted))
+        for row in range(self.list.count()):  # card colours follow the theme
+            entry = self._entry(self.list.item(row))
+            if entry is not None and entry.thumbnail:
+                self.list.item(row).setIcon(self._thumbnail(entry))
 
     def _retranslate(self) -> None:
         for i, (key, _days) in enumerate(PERIODS):
             self.period.setItemText(i, self.t(f"history.period.{key}"))
         self.refresh()
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self._spread_columns()
+
+    def _spread_columns(self) -> None:
+        """Columns share the whole width, whatever the window size."""
+        width = self.list.width() - 2 * self.list.frameWidth() - self.list.verticalScrollBar().sizeHint().width() - 4
+        columns = max(1, width // (THUMB.width() + 24))
+        self.list.setGridSize(QSize(max(THUMB.width() + 24, width // columns), THUMB.height() + 58))
+
+    def _thumbnail(self, entry: HistoryEntry) -> QIcon:
+        t = theme()
+        picture = rounded_thumbnail(entry.thumbnail, THUMB, self.devicePixelRatioF(), t.surface, t.border)
+        icon = QIcon(picture)
+        icon.addPixmap(picture, QIcon.Mode.Selected)  # no blue tint over the selected capture
+        return icon
 
     # -- data -----------------------------------------------------------------
     def _on_event(self, event: Event) -> None:
@@ -171,11 +193,12 @@ class HistoryWindow(QWidget):
             item.setData(Qt.ItemDataRole.UserRole, entry.id)
             item.setToolTip(f"{entry.path}\n{self.t('history.double_click')}")
             if entry.thumbnail and Path(entry.thumbnail).exists():
-                item.setIcon(QIcon(QPixmap(entry.thumbnail)))
+                item.setIcon(self._thumbnail(entry))
             self.list.addItem(item)
         has_any = bool(entries)
         self.list.setVisible(has_any)
         self.empty.setVisible(not has_any)
+        self._spread_columns()
         self.count.setText(self.t("history.count", count=len(entries), limit=self.app.history.limit))
         hotkey = self.app.hotkeys.binding("capture.region")
         self.empty.setText(self.t("history.empty", hotkey=hotkey or "—"))

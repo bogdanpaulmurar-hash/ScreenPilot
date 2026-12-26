@@ -33,7 +33,7 @@ from screenpilot.capture.image import CaptureResult, CapturedImage
 from screenpilot.editor import PALETTE, StepDocument, render_steps
 from screenpilot.i18n import Translator
 from screenpilot.ui.qt_helpers import Retranslator, app_icon, fit_target, on_escape, qimage_from_captured
-from screenpilot.ui.widgets import Chip, IconButton, label, theme
+from screenpilot.ui.widgets import Chip, ElidedLabel, IconButton, Panel, label, theme
 
 log = logging.getLogger(__name__)
 
@@ -229,7 +229,7 @@ class StepEditor(QWidget):
         bar.addStretch(1)
 
         bottom = QHBoxLayout()
-        hint = label(role="caption")
+        hint = ElidedLabel(role="caption")
         rt.bind(hint.setText, "steps.hint")
         bottom.addWidget(hint, 1)
         bottom.addWidget(self.count_label)
@@ -242,7 +242,7 @@ class StepEditor(QWidget):
         ):
             button = QPushButton()
             button.setProperty("accent", accent)
-            rt.bind(button.setText, key)
+            rt.bind(lambda text, b=button: b.setText(text.replace("&", "&&")), key)  # "&" alone marks a shortcut letter
             if tip:
                 rt.bind(button.setToolTip, tip)
             button.clicked.connect(slot)
@@ -253,7 +253,7 @@ class StepEditor(QWidget):
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 12, 16, 12)
-        layout.addLayout(bar)
+        layout.addWidget(Panel(bar))
         layout.addWidget(self.canvas, 1)
         layout.addLayout(bottom)
 

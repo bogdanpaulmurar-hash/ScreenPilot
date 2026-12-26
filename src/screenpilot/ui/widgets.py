@@ -70,6 +70,35 @@ def label(text: str = "", role: str = "body", *, wrap: bool = False) -> QLabel:
     return lbl
 
 
+class ElidedLabel(QLabel):
+    """One-line label that shortens its text ("…", full text in the tooltip) instead of
+    forcing the window to be as wide as the text."""
+
+    def __init__(self, text: str = "", role: str = "caption") -> None:
+        super().__init__(text)
+        self.setProperty("role", role)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+
+    def setText(self, text: str) -> None:  # noqa: N802
+        super().setText(text)
+        self._update_tip()
+
+    def resizeEvent(self, event) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        self._update_tip()
+
+    def _update_tip(self) -> None:
+        fits = self.fontMetrics().horizontalAdvance(self.text()) <= self.width()
+        self.setToolTip("" if fits else self.text())
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setPen(self.palette().color(self.foregroundRole()))
+        text = self.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, self.width())
+        p.drawText(self.rect(), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
+        p.end()
+
+
 class Card(QFrame):
     def __init__(self, parent: QWidget | None = None, *, padding: int = 16, spacing: int = 12) -> None:
         super().__init__(parent)
@@ -77,6 +106,39 @@ class Card(QFrame):
         self.body = QVBoxLayout(self)
         self.body.setContentsMargins(padding, padding, padding, padding)
         self.body.setSpacing(spacing)
+
+
+class Panel(QFrame):
+    """Rounded surface behind a toolbar or a group of tools."""
+
+    def __init__(self, layout, margins: tuple[int, int, int, int] = (8, 6, 8, 6)) -> None:
+        super().__init__()
+        self.setProperty("panel", True)
+        layout.setContentsMargins(*margins)
+        self.setLayout(layout)
+
+
+class HeroIcon(QWidget):
+    """Large icon on a tinted rounded square (first-run pages, empty states)."""
+
+    def __init__(self, icon_name: str, size: int = 64) -> None:
+        super().__init__()
+        self.icon_name = icon_name
+        self.setFixedSize(size, size)
+        on_theme_changed(self, lambda _t: self.update())
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
+        t = theme()
+        side = self.width()
+        glyph = round(side * 0.5)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(t.accent_subtle))
+        p.drawRoundedRect(QRectF(0, 0, side, side), side * 0.25, side * 0.25)
+        offset = (side - glyph) // 2
+        p.drawPixmap(offset, offset, icons.pixmap(self.icon_name, t.accent, glyph))
+        p.end()
 
 
 class Divider(QFrame):
@@ -216,12 +278,12 @@ class ModeTile(QAbstractButton):
         self.soon = soon
         self.shortcut_text = ""
         self.setCursor(Qt.CursorShape.ArrowCursor if soon else Qt.CursorShape.PointingHandCursor)
-        self.setMinimumSize(132, 96)
+        self.setMinimumSize(132, 106)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
     def sizeHint(self) -> QSize:  # noqa: N802
-        return QSize(150, 96)
+        return QSize(150, 106)
 
     def set_shortcut_text(self, text: str) -> None:
         self.shortcut_text = text
@@ -251,16 +313,61 @@ class ModeTile(QAbstractButton):
         p.setBrush(QColor(fill))
         p.drawRoundedRect(r, 10, 10)
 
-        icon_color = t.text_muted if self.soon else t.accent
-        p.drawPixmap(int(r.left() + 14), int(r.top() + 14), icons.pixmap(self.icon_name, icon_color, 26))
+        # Icon on a tinted square: the tile's anchor, solid accent while pointed at.
+        badge = QRectF(r.left() + 12, r.top() + 12, 36, 36)
+        lit = hovered or pressed
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(t.surface_strong if self.soon else (t.accent if lit else t.accent_subtle)))
+        p.drawRoundedRect(badge, 9, 9)
+        icon_color = t.text_muted if self.soon else (t.on_accent if lit else t.accent)
+        p.drawPixmap(int(badge.left() + 7), int(badge.top() + 7), icons.pixmap(self.icon_name, icon_color, 22))
         p.setPen(QColor(t.text_muted if self.soon else t.text))
         p.setFont(ui_font(10.5, weight=QFont.Weight.DemiBold))
-        p.drawText(QRectF(r.left() + 14, r.top() + 48, r.width() - 20, 22), Qt.AlignmentFlag.AlignLeft, self.text())
+        left = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        p.drawText(QRectF(r.left() + 13, r.top() + 55, r.width() - 18, 22), left, self.text())
         p.setFont(ui_font(8.5))
         p.setPen(QColor(t.text_muted))
-        p.drawText(
-            QRectF(r.left() + 14, r.top() + 69, r.width() - 20, 18), Qt.AlignmentFlag.AlignLeft, self.shortcut_text
-        )
+        p.drawText(QRectF(r.left() + 13, r.top() + 77, r.width() - 18, 18), left, self.shortcut_text)
+        p.end()
+
+
+class ThumbCard(QAbstractButton):
+    """A recent capture: rounded picture with a caption, for the hub's strip."""
+
+    PICTURE = 84
+
+    def __init__(self, path: str, caption: str) -> None:
+        super().__init__()
+        self.path = path
+        self.setText(caption)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.setMinimumWidth(110)
+
+    def sizeHint(self) -> QSize:  # noqa: N802
+        return QSize(132, self.PICTURE + 24)
+
+    def enterEvent(self, event) -> None:  # noqa: N802
+        self.update()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        self.update()
+        super().leaveEvent(event)
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
+        from screenpilot.ui.qt_helpers import rounded_thumbnail
+
+        t = theme()
+        active = self.underMouse() or self.hasFocus()
+        size = QSize(self.width(), self.PICTURE)
+        p = QPainter(self)
+        p.drawPixmap(0, 0, rounded_thumbnail(self.path, size, self.devicePixelRatioF(), t.surface, t.accent if active else t.border))
+        p.setFont(ui_font(8.5))
+        p.setPen(QColor(t.text if active else t.text_muted))
+        text = p.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, self.width() - 4)
+        p.drawText(QRectF(2, self.PICTURE + 4, self.width() - 4, 18), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
         p.end()
 
 
