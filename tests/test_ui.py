@@ -1764,6 +1764,25 @@ class HubEditorTests(UiTestCase):
 
 
 class ModernLookTests(UiTestCase):
+    def test_settings_choices_are_not_cut_off_after_a_language_change(self):
+        from PySide6.QtWidgets import QStyle, QStyleOptionComboBox
+
+        dialog = self.controller.show_settings()
+        QTest.qWaitForWindowExposed(dialog)
+        for language in ("en", "ro"):
+            self.app.settings.set("general.language", language)
+            QTest.qWait(50)
+            combo = dialog.theme_combo
+            option = QStyleOptionComboBox()
+            combo.initStyleOption(option)
+            field = combo.style().subControlRect(
+                QStyle.ComplexControl.CC_ComboBox, option, QStyle.SubControl.SC_ComboBoxEditField, combo
+            )
+            for index in range(combo.count()):
+                text = combo.itemText(index)
+                self.assertLessEqual(combo.fontMetrics().horizontalAdvance(text), field.width(), text)
+        dialog.close()
+
     def test_style_sheet_images_exist(self):
         import re
 

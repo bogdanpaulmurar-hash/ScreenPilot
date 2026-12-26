@@ -2,6 +2,10 @@
 
 Per-release details: `docs/releases/<version>.md`.
 
+## 0.11.1 — 2026-12-26
+- Fixed: after switching the language, Settings could cut off the chosen value (for example "Folosește setarea Windows").
+- Settings → Recording no longer says that MP4 needs FFmpeg; it is needed only for sound (since 0.7.5).
+
 ## 0.11.0 — 2026-12-26
 - New look: Capture Hub in two groups with clearer tiles and larger recent captures; history as a gallery without the blue tint over the selected picture; toolbars of the editors on rounded panels; redesigned first-run pages.
 - Theme: arrows on drop-downs and number fields, check marks, styled multi-line fields, visible keyboard focus, better contrast for secondary text. On Windows 11 the title bar takes the colour of the page; with Qt 6.8+ it also follows a forced light/dark theme.
