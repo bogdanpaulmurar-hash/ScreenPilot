@@ -2,6 +2,9 @@
 
 Manual test steps per version (what you do → what should happen). Older versions: the checklist at the end of `docs/releases/<version>.md`.
 
+## 0.11.1 — Settings text
+1. Settings → Language → switch between English and Romanian → the App theme value is shown in full.
+
 ## 0.11.0 — New look
 Update first: close ScreenPilot from the tray → `git pull` → run `Install.bat` (it installs the new version and starts it; the version is shown in the tray). Covers 0.10.0 too.
 

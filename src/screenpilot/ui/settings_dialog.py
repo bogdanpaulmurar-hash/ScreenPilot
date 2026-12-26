@@ -230,6 +230,9 @@ class SettingsDialog(QDialog):
         return page
 
     def _row(self, icon_name: str | None, title_key: str, desc_key: str | None, control: QWidget | None, **params) -> SettingRow:
+        if isinstance(control, QComboBox):
+            # The default policy measures once, so a longer language would be cut off.
+            control.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         row = SettingRow(icon_name, control)
         self.rt.bind(row.title.setText, title_key, **params)
         if desc_key:

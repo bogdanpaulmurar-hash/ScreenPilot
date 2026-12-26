@@ -487,7 +487,7 @@
   "recording.no_ffmpeg.body": "FFmpeg nu a fost găsit, așa că înregistrarea se salvează ca GIF. Click aici pentru a configura MP4 cu sunet.",
   "settings.nav.recording": "Înregistrare",
   "settings.rec.format": "Format",
-  "settings.rec.format.desc": "MP4 (H.264) necesită FFmpeg; GIF merge oriunde, fără sunet.",
+  "settings.rec.format.desc": "MP4 cere FFmpeg doar pentru sunet; GIF nu are sunet.",
   "settings.rec.format.mp4": "Video MP4",
   "settings.rec.format.gif": "GIF animat",
   "settings.rec.fps": "Cadre pe secundă",
