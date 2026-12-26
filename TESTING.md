@@ -2,6 +2,15 @@
 
 Manual test steps per version (what you do → what should happen). Older versions: the checklist at the end of `docs/releases/<version>.md`.
 
+## 0.11.0 — New look
+Update first: close ScreenPilot from the tray → `git pull` → run `Install.bat` (it installs the new version and starts it; the version is shown in the tray). Covers 0.10.0 too.
+
+1. Open ScreenPilot → two groups of tiles, larger recent captures with time and type; click a recent one → it opens in the editor.
+2. Settings → App theme → **Dark**, then **Light** → every window and its title bar follow (title bar colour: Windows 11 only).
+3. History → the selected capture keeps its real colours; resize the window → the columns share the width.
+4. Editor → make the window narrow → option buttons show only icons; wide again → the texts return. The button reads **Copy & close** in English.
+5. Settings → drop-downs and number fields show arrows; press Tab → you can see where the focus is.
+
 ## 0.10.0 — Faster captures
 Update first: close ScreenPilot from the tray → `git pull` → run `Install.bat` (it installs the new version and starts it; the version is shown in the tray).
 

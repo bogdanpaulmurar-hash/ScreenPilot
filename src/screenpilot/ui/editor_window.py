@@ -86,7 +86,7 @@ from screenpilot.editor.document import (
 from screenpilot.i18n import Translator
 from screenpilot.ui import icons
 from screenpilot.ui.qt_helpers import Retranslator, app_icon, on_escape, qimage_from_captured
-from screenpilot.ui.widgets import Chip, label, on_theme_changed, theme
+from screenpilot.ui.widgets import Chip, ElidedLabel, Panel, label, on_theme_changed, theme
 
 log = logging.getLogger(__name__)
 
@@ -1030,7 +1030,7 @@ class EditorWindow(QWidget):
         # Bottom: actions
         bottom = QHBoxLayout()
         bottom.setSpacing(8)
-        self.hint = label(role="caption")
+        self.hint = ElidedLabel(role="caption")
         bottom.addWidget(self.hint, 1)
         self.zoom_button = QPushButton()
         self.zoom_button.setProperty("flat", True)
@@ -1049,7 +1049,7 @@ class EditorWindow(QWidget):
         ):
             button = QPushButton()
             button.setProperty("accent", accent)
-            rt.bind(button.setText, key)
+            rt.bind(lambda text, b=button: b.setText(text.replace("&", "&&")), key)  # "&" alone marks a shortcut letter
             if self.translator.has(f"{key}.tip"):
                 rt.bind(button.setToolTip, f"{key}.tip")
             button.clicked.connect(slot)
@@ -1059,12 +1059,13 @@ class EditorWindow(QWidget):
 
         body = QHBoxLayout()
         body.setSpacing(10)
-        body.addLayout(tools_col)
+        body.addWidget(Panel(tools_col, (5, 6, 5, 6)))
         body.addWidget(self.canvas, 1)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 10, 12, 10)
         layout.setSpacing(8)
-        layout.addLayout(props)
+        self.toolbar = Panel(props)
+        layout.addWidget(self.toolbar)
         layout.addLayout(body, 1)
         layout.addLayout(bottom)
 
@@ -1096,8 +1097,29 @@ class EditorWindow(QWidget):
         self.canvas.pictures_dropped.connect(lambda pictures, at: self.insert_pictures(pictures, at))
         on_theme_changed(self, self._restyle)
         rt.on_change(self._update_hint)
+        rt.on_change(self._measure_toolbar)
+        self._measure_toolbar()
         self.set_tool("arrow")
         self._on_selection()
+
+    def _measure_toolbar(self) -> None:
+        """Width of the toolbar with and without chip texts (they differ by language)."""
+        self.toolbar.setMinimumWidth(0)
+        self._chip_texts(True)
+        self._toolbar_width = self.toolbar.minimumSizeHint().width()
+        self._chip_texts(False)
+        self.toolbar.setMinimumWidth(self.toolbar.minimumSizeHint().width())
+        self._fit_toolbar()
+
+    def _chip_texts(self, on: bool) -> None:
+        style = Qt.ToolButtonStyle.ToolButtonTextBesideIcon if on else Qt.ToolButtonStyle.ToolButtonIconOnly
+        for chip in (self.fill_chip, self.snap_chip, self.autoblur_chip):
+            chip.setToolButtonStyle(style)
+        self.toolbar.layout().invalidate()
+
+    def _fit_toolbar(self) -> None:
+        margins = self.layout().contentsMargins()
+        self._chip_texts(self.width() - margins.left() - margins.right() >= self._toolbar_width)
 
     def _tool_button(self, icon_name: str) -> QToolButton:
         button = QToolButton()
@@ -1243,6 +1265,8 @@ class EditorWindow(QWidget):
 
     def resizeEvent(self, event) -> None:  # noqa: N802
         super().resizeEvent(event)
+        if hasattr(self, "_toolbar_width"):  # not during construction
+            self._fit_toolbar()
         self._update_zoom()  # the fitted size depends on the window
 
     def _context_menu(self, global_pos: QPoint) -> None:

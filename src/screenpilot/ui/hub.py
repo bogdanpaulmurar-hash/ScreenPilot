@@ -10,16 +10,15 @@ from __future__ import annotations
 import logging
 import os
 import sys
+from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, QTimer
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QMenu,
     QPushButton,
-    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -30,15 +29,16 @@ from screenpilot.history import EVENT_HISTORY_CHANGED, HistoryEntry
 from screenpilot.ui.controller import AppController
 from screenpilot.ui.qt_helpers import Retranslator, app_icon
 from screenpilot.ui import icons
-from screenpilot.ui.widgets import Chip, IconBadge, IconButton, ModeTile, label, on_theme_changed, theme
+from screenpilot.ui.widgets import Card, Chip, IconBadge, IconButton, ModeTile, ThumbCard, label, on_theme_changed, theme
 
 log = logging.getLogger(__name__)
 
 HIDE_BEFORE_CAPTURE_MS = 220
-RECENT_COUNT = 6
+RECENT_COUNT = 5
 COLUMNS = 5
 DELAY_CYCLE = (0, *DELAY_PRESETS)
 
+# Two rows of five: taking pictures first, then recording and documenting.
 TILES = (
     # icon, label key, action, soon
     ("region", "hub.mode.region", "capture.region", False),
@@ -96,11 +96,12 @@ class CaptureHub(QWidget):
         root.addLayout(header)
 
         # Mode tiles
-        section = label(role="caption")
-        rt.bind(section.setText, "hub.capture_section")
-        root.addWidget(section)
         grid = QGridLayout()
         grid.setSpacing(10)
+        for row, key in enumerate(("hub.capture_section", "hub.document_section")):
+            section = label(role="section")
+            rt.bind(section.setText, key)
+            grid.addWidget(section, row * 2, 0, 1, COLUMNS)
         self.tiles: dict[str, ModeTile] = {}
         for i, (icon_name, key, action, soon) in enumerate(TILES):
             tile = ModeTile(icon_name, soon=soon)
@@ -114,7 +115,7 @@ class CaptureHub(QWidget):
                 else:
                     tile.clicked.connect(lambda _=False, a=action: self.start_capture(a))
                 self.tiles[action] = tile
-            grid.addWidget(tile, i // COLUMNS, i % COLUMNS)
+            grid.addWidget(tile, i // COLUMNS * 2 + 1, i % COLUMNS)
         root.addLayout(grid)
 
         # Option chips
@@ -140,22 +141,30 @@ class CaptureHub(QWidget):
 
         # Recent captures
         recent_header = QHBoxLayout()
-        recent_label = label(role="caption")
+        recent_label = label(role="section")
         rt.bind(recent_label.setText, "hub.recent")
         recent_header.addWidget(recent_label)
         recent_header.addStretch(1)
         see_all = QPushButton()
-        see_all.setProperty("flat", True)
+        see_all.setProperty("link", True)
         see_all.setCursor(Qt.CursorShape.PointingHandCursor)
         rt.bind(see_all.setText, "hub.see_all")
         see_all.clicked.connect(controller.show_history)
         recent_header.addWidget(see_all)
         root.addLayout(recent_header)
         self.recent_row = QHBoxLayout()
-        self.recent_row.setSpacing(8)
+        self.recent_row.setSpacing(10)
         root.addLayout(self.recent_row)
-        self.recent_empty = label(role="secondary")
-        rt.bind(self.recent_empty.setText, "hub.recent_empty")
+        self.recent_empty = Card(padding=18)
+        empty_row = QHBoxLayout()
+        empty_row.setSpacing(12)
+        empty_row.addStretch(1)
+        empty_row.addWidget(IconBadge("image", 22, token="text_muted"))
+        empty_text = label(role="secondary")
+        rt.bind(empty_text.setText, "hub.recent_empty")
+        empty_row.addWidget(empty_text)
+        empty_row.addStretch(1)
+        self.recent_empty.body.addLayout(empty_row)
         root.addWidget(self.recent_empty)
 
         root.addStretch(1)
@@ -181,6 +190,8 @@ class CaptureHub(QWidget):
         self.destroyed.connect(lambda *_: self._settings_unsub())
         on_theme_changed(self, lambda _t: self.update())
         self._refresh()
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+        self.setFocus()  # no focus frame on the first button until Tab is used
         from screenpilot.ui.qt_helpers import on_escape
 
         on_escape(self, self.close)  # Esc closes the window
@@ -291,17 +302,16 @@ class CaptureHub(QWidget):
         entries = self.app.history.entries()[:RECENT_COUNT]
         self.recent_empty.setVisible(not entries)
         for entry in entries:
-            self.recent_row.addWidget(self._thumb_button(entry))
-        if entries:
-            self.recent_row.addStretch(1)
+            self.recent_row.addWidget(self._thumb_button(entry), 1)
+        if entries:  # one card stays as wide as a tile
+            for _ in range(RECENT_COUNT - len(entries)):
+                self.recent_row.addStretch(1)
 
-    def _thumb_button(self, entry: HistoryEntry) -> QToolButton:
-        button = QToolButton()
-        button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setIconSize(QSize(80, 52))
-        button.setFixedSize(88, 60)
-        if entry.thumbnail and Path(entry.thumbnail).exists():
-            button.setIcon(QIcon(QPixmap(entry.thumbnail)))
+    def _thumb_button(self, entry: HistoryEntry) -> ThumbCard:
+        when = entry.created.astimezone()
+        today = when.date() == datetime.now().astimezone().date()
+        mode = self.t(f"capture.mode.{entry.mode}")
+        button = ThumbCard(entry.thumbnail, f"{when:%H:%M} · {mode}" if today else f"{when:%d.%m} · {mode}")
         button.setToolTip(self.t("hub.recent.tip", name=Path(entry.path).name, width=entry.width, height=entry.height))
         button.clicked.connect(lambda _=False, e=entry: self.controller.edit_history_entry(e))
         button.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -320,7 +330,7 @@ class CaptureHub(QWidget):
             menu.addAction(icons.icon(icon_name, t.text, 16), self.t(key), slot)
         return menu
 
-    def _thumb_menu(self, button: QToolButton, entry: HistoryEntry, pos) -> None:
+    def _thumb_menu(self, button: ThumbCard, entry: HistoryEntry, pos) -> None:
         self.thumb_menu(entry).exec(button.mapToGlobal(pos))
 
     def _copy(self, path: str) -> None:

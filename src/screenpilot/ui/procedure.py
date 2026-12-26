@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 
 from screenpilot.docs import ProcedureSession, default_name, export_docx, export_html, export_image, export_markdown
 from screenpilot.i18n import Translator
-from screenpilot.ui.qt_helpers import Retranslator, app_icon
+from screenpilot.ui.qt_helpers import Retranslator, app_icon, rounded_thumbnail
 from screenpilot.ui.theme import ui_font
 from screenpilot.ui.widgets import IconButton, label, theme
 
@@ -293,7 +293,13 @@ class ProcedureWindow(QWidget):
         label_text = self.t("procedure.step_label")
         for i, step in enumerate(self.session.steps):
             item = QListWidgetItem(f"{label_text} {i + 1}\n{step.title}")
-            item.setIcon(QIcon(QPixmap(str(self.session.image_path(step)))))
+            t = theme()
+            picture = rounded_thumbnail(
+                str(self.session.image_path(step)), self.list.iconSize(), self.devicePixelRatioF(), t.surface, t.border, 6
+            )
+            icon = QIcon(picture)
+            icon.addPixmap(picture, QIcon.Mode.Selected)  # no tint over the selected step
+            item.setIcon(icon)
             self.list.addItem(item)
         self._loading = False
         has = bool(self.session.steps)

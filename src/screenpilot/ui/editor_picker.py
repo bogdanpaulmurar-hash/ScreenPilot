@@ -19,8 +19,8 @@ from PySide6.QtGui import QGuiApplication, QIcon, QKeySequence, QPixmap, QShortc
 from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QPushButton, QToolButton, QVBoxLayout, QWidget
 
 from screenpilot.capture.image import CaptureResult
-from screenpilot.ui.qt_helpers import Retranslator, app_icon, qimage_from_captured, sharp_thumbnail
-from screenpilot.ui.widgets import label
+from screenpilot.ui.qt_helpers import Retranslator, app_icon, qimage_from_captured, rounded_thumbnail, sharp_thumbnail
+from screenpilot.ui.widgets import label, theme
 
 if TYPE_CHECKING:  # pragma: no cover
     from screenpilot.history import HistoryEntry
@@ -63,7 +63,7 @@ class EditorPicker(QWidget):
         self.last_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
         self.last_button.setIconSize(LAST_THUMB)
         self.last_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.last_button.setMinimumWidth(LAST_THUMB.width() + 24)
+        self.last_button.setMinimumSize(LAST_THUMB.width() + 24, LAST_THUMB.height() + 48)  # room for the caption
         if self.last is not None:
             pixmap = QPixmap.fromImage(qimage_from_captured(self.last.image))
             self.last_button.setIcon(QIcon(sharp_thumbnail(pixmap, LAST_THUMB, self.devicePixelRatioF())))
@@ -122,7 +122,8 @@ class EditorPicker(QWidget):
         button.setIconSize(THUMB)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         if entry.thumbnail:
-            button.setIcon(QIcon(QPixmap(entry.thumbnail)))
+            t = theme()
+            button.setIcon(QIcon(rounded_thumbnail(entry.thumbnail, THUMB, self.devicePixelRatioF(), t.surface, t.border)))
         when = entry.created.astimezone().strftime("%d.%m %H:%M")
         button.setText(f"{when} · {entry.width}×{entry.height}")
         button.setToolTip(entry.title or entry.path)

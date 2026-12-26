@@ -2,6 +2,14 @@
 
 Per-release details: `docs/releases/<version>.md`.
 
+## 0.11.0 — 2026-12-26
+- New look: Capture Hub in two groups with clearer tiles and larger recent captures; history as a gallery without the blue tint over the selected picture; toolbars of the editors on rounded panels; redesigned first-run pages.
+- Theme: arrows on drop-downs and number fields, check marks, styled multi-line fields, visible keyboard focus, better contrast for secondary text. On Windows 11 the title bar takes the colour of the page; with Qt 6.8+ it also follows a forced light/dark theme.
+- Editor: fits smaller screens (minimum width in Romanian 1764 → 1038 px on the test machine); long hints are shortened, option buttons keep only their icon when space is short.
+- Fixed: "Copy & close" was shown as "Copy _close".
+- Performance: history with 100 captures reopens in 10 ms instead of 60 ms (thumbnail cache).
+- Tests: `ModernLookTests` (6).
+
 ## 0.10.0 — 2026-12-26
 - Performance: captures reach the clipboard before the file is written, and the PNG is encoded once for both, on all processor cores (copy + save of a 5760×1080 desktop: 588 → 126 ms; 1920×1080: 86 → 37 ms on the test machine).
 - Performance: smoother selector (the darkened background is prepared once), Settings opens about 5× faster (pages are built when needed), recording effects draw into the frame instead of copying it twice (4.2 → 0.1 ms per 1080p frame).

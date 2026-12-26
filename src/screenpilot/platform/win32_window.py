@@ -120,6 +120,26 @@ def exclude_from_capture(hwnd: int) -> bool:
         return False
 
 
+DWMWA_CAPTION_COLOR = 35  # Windows 11 (22000); older versions return an error and keep their title bar
+
+
+def set_title_bar_color(hwnd: int, color: str) -> bool:
+    """Paint the title bar of window ``hwnd`` in ``color`` ("#rrggbb"), so it blends with the page."""
+    if sys.platform != "win32" or not hwnd:
+        return False
+    try:  # pragma: no cover - Windows only
+        r, g, b = (int(color[i : i + 2], 16) for i in (1, 3, 5))
+        value = wintypes.DWORD(r | g << 8 | b << 16)  # COLORREF
+        dwmapi = ctypes.WinDLL("dwmapi")
+        set_attribute = dwmapi.DwmSetWindowAttribute
+        set_attribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+        set_attribute.restype = ctypes.c_long
+        return set_attribute(wintypes.HWND(int(hwnd)), DWMWA_CAPTION_COLOR, ctypes.byref(value), ctypes.sizeof(value)) == 0
+    except Exception:  # noqa: BLE001
+        log.debug("set_title_bar_color failed", exc_info=True)
+        return False
+
+
 def force_foreground(hwnd: int) -> bool:
     """Bring our window ``hwnd`` to the foreground with keyboard focus."""
     if sys.platform != "win32" or not hwnd:
